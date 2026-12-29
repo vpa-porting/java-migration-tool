@@ -63,8 +63,10 @@ dependencies {
 
     corpusJars("com.brsanthu:migbase64:2.2")
     corpusJars("net.lbruun:hexutils:1.0.0")
+    corpusJars("org.apache.commons:commons-lang3:3.19.0")
     testImplementation("com.brsanthu:migbase64:2.2")
     testImplementation("net.lbruun:hexutils:1.0.0")
+    testImplementation("org.apache.commons:commons-lang3:3.19.0")
 }
 
 kotlin {
