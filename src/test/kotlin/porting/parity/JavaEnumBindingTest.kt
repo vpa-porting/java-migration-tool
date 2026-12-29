@@ -20,15 +20,24 @@ class JavaEnumBindingTest {
                 type Source { }
                 automaton Source: Source {
                     fun choose(mode: sample.Mode): bool { result = mode == sample.Mode.SECOND; }
+                    fun different(mode: sample.Mode): bool { result = mode != sample.Mode.SECOND; }
+                    fun isNull(mode: sample.Mode): bool { result = mode == null; }
+                    fun reversedNull(mode: sample.Mode): bool { result = null != mode; }
+                    fun same(mode: sample.Mode, other: sample.Mode): bool { result = mode == other; }
+                    fun distinct(mode: sample.Mode, other: sample.Mode): bool { result = mode != other; }
                 }
             """.trimIndent())
-            val function = LSLParser.parse(root.toString(), spec.toString()).libFunctions.single()
-            val expression = function.traces.single().result!!.value.toJavaStr(emptyMap())
+            val functions = LSLParser.parse(root.toString(), spec.toString()).libFunctions
+            val methods = functions.joinToString("\n") { function ->
+                val expression = function.traces.single().result!!.value.toJavaStr(emptyMap())
+                val parameters = function.function.args.joinToString { "Mode ${it.name}" }
+                "public static boolean ${function.function.name}($parameters) { return $expression; }"
+            }
             val java = root.resolve("EnumBindingSample.java")
             Files.writeString(java, """
                 public class EnumBindingSample {
                     public enum Mode { FIRST, SECOND }
-                    public static boolean choose(Mode mode) { return $expression; }
+                    $methods
                 }
             """.trimIndent())
             val compiler = assertNotNull(ToolProvider.getSystemJavaCompiler())
@@ -39,6 +48,17 @@ class JavaEnumBindingTest {
                 val method = api.getMethod("choose", enum)
                 assertEquals(false, method.invoke(null, enum.enumConstants[0]))
                 assertEquals(true, method.invoke(null, enum.enumConstants[1]))
+                assertEquals(false, method.invoke(null, null))
+                val values = listOf(null) + enum.enumConstants.toList()
+                for (value in values) {
+                    assertEquals(value !== enum.enumConstants[1], api.getMethod("different", enum).invoke(null, value))
+                    assertEquals(value == null, api.getMethod("isNull", enum).invoke(null, value))
+                    assertEquals(value != null, api.getMethod("reversedNull", enum).invoke(null, value))
+                    for (other in values) {
+                        assertEquals(value === other, api.getMethod("same", enum, enum).invoke(null, value, other))
+                        assertEquals(value !== other, api.getMethod("distinct", enum, enum).invoke(null, value, other))
+                    }
+                }
             }
         } finally {
             Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach { Files.delete(it) } }
