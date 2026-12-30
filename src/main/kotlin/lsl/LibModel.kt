@@ -5,18 +5,23 @@ import ru.vpa.porting.lsl.LibFunction
 
 
 import org.jetbrains.research.libsl.nodes.Library
+import org.jetbrains.research.libsl.nodes.ActionDecl
 import java.util.*
 
 data class LibModel(
     val libName: String,
-    val libFunctions: List<LibFunction>
+    val libFunctions: List<LibFunction>,
+    val declaredActions: List<ActionDecl> = emptyList(),
 ) {
 
     companion object {
         fun mkModel(lib: Library): LibModel {
+            fun actions(library: Library): List<ActionDecl> =
+                library.declaredActions + library.importsMap.values.flatMap { actions(library = it) }
             return LibModel(
-                lib.fileName,
-                SpecificationParser.prepare(lib).functions
+                libName = lib.fileName,
+                libFunctions = SpecificationParser.prepare(lib).functions,
+                declaredActions = actions(library = lib),
             )
         }
 

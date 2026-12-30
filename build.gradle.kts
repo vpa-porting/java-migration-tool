@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     kotlin("jvm") version "2.1.10"
     application
+    id("ru.vpa.porting.verification") version "0.11.0-SNAPSHOT"
 }
 
 group = "porting"
@@ -24,7 +25,7 @@ repositories {
                         .orElse(providers.environmentVariable("GITHUB_TOKEN")).orNull
                 }
             }
-            content { includeGroup("ru.vpa.porting") }
+            content { includeModule("ru.vpa.porting", "semantic-porting-core") }
         }
 
     mavenCentral()
@@ -63,8 +64,10 @@ dependencies {
 
     corpusJars("com.brsanthu:migbase64:2.2")
     corpusJars("net.lbruun:hexutils:1.0.0")
+    corpusJars("org.apache.commons:commons-lang3:3.19.0")
     testImplementation("com.brsanthu:migbase64:2.2")
     testImplementation("net.lbruun:hexutils:1.0.0")
+    testImplementation("org.apache.commons:commons-lang3:3.19.0")
 }
 
 kotlin {
@@ -77,7 +80,7 @@ kotlin {
 val testJavaLauncher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
 
 // Generates build/generated/corpus/corpus.properties: absolute paths to the real corpus jars
-// (migbase64, hexutils) plus the full test runtime classpath, so the JUnit tests in
+// (migbase64, hexutils, commons-lang3) plus the full test runtime classpath, so the JUnit tests in
 // src/test/kotlin/porting/corpus can drive `javac`/Migrator.migrate() without hardcoding paths
 // or re-deriving java.class.path (which Gradle may pass as a single classpath-jar indirection).
 val generateCorpusProperties by tasks.registering {
@@ -122,6 +125,34 @@ tasks.test {
     inputs.files(fileTree("SpecCorpus") { include("**/specs/**", "**/source-*/**") })
     inputs.files(fileTree("TestSpecs"), fileTree("TestProjects"))
     javaLauncher.set(testJavaLauncher)
+}
+
+// Independent verifier: owns its Jazzer worker; does not use CorpusHarness or existing JUnit tests.
+verification {
+    backendClass.set("porting.verification.JavaMigrationBackend")
+
+    corpus(name = "weak-left", directory = "SpecCorpus/commons-lang-to-jdk") {
+        sourceSpec.set("commons-lang-weak-left.lsl")
+        targetSpec.set("jdk.lsl")
+        library.set("org.apache.commons:commons-lang3:3.19.0")
+    }
+    corpus(name = "commons-lang-subarray", directory = "SpecCorpus/commons-lang-to-jdk") {
+        sourceSpec.set("commons-lang.lsl")
+        targetSpec.set("jdk.lsl")
+        library.set("org.apache.commons:commons-lang3:3.19.0")
+        function(signature = "subarray")
+        repair.set(false)
+    }
+    corpus(name = "migbase64", directory = "SpecCorpus/migbase64-to-java-util-base64") {
+        sourceSpec.set("migbase64.lsl")
+        targetSpec.set("java-util-base64.lsl")
+        library.set("com.brsanthu:migbase64:2.2")
+    }
+    corpus(name = "hexutils", directory = "SpecCorpus/hexutils-to-java-hexformat") {
+        sourceSpec.set("hexutils.lsl")
+        targetSpec.set("java-hexformat.lsl")
+        library.set("net.lbruun:hexutils:1.0.0")
+    }
 }
 
 // Supply Jazzer's shaded Byte Buddy instrumentation at JVM startup. Dynamic

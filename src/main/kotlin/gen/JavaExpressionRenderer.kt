@@ -12,7 +12,23 @@ fun LExpr.toJavaStr(varMap: Map<LVar, String>): String = when (this) {
         ?: error("Cannot render variable $name")
     LNull -> "null"
     is LUnOp -> "$op${arg.toJavaStr(varMap)}"
-    is LBinOp -> "(${left.enumAwareJava(varMap)} $op ${right.enumAwareJava(varMap)})"
+    is LBinOp -> {
+        val enums = listOf(left, right).filterIsInstance<LVar>().filter { it.type() is EnumType }
+        when {
+            enums.isEmpty() || op !in setOf("==", "!=") ->
+                "(${left.enumAwareJava(varMap)} $op ${right.enumAwareJava(varMap)})"
+            left == LNull || right == LNull ->
+                "(${left.toJavaStr(varMap)} $op ${right.toJavaStr(varMap)})"
+            else -> {
+                val present = enums.joinToString(" && ") { "${it.toJavaStr(varMap)} != null" }
+                val valuesEqual = "($present && (${left.enumAwareJava(varMap)} == ${right.enumAwareJava(varMap)}))"
+                val equal = if (enums.size == 2)
+                    "((${left.toJavaStr(varMap)} == null && ${right.toJavaStr(varMap)} == null) || $valuesEqual)"
+                else valuesEqual
+                if (op == "==") equal else "!($equal)"
+            }
+        }
+    }
     is LChar -> "(char) 0x%04x".format(value.code)
     is LInt8 -> "(byte) $value"
     is LInt16 -> "(short) $value"

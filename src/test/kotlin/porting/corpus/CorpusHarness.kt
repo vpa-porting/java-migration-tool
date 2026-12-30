@@ -12,7 +12,6 @@ import java.util.Random
 import javax.tools.DiagnosticCollector
 import javax.tools.JavaFileObject
 import javax.tools.ToolProvider
-import kotlin.streams.asSequence
 import kotlin.test.assertEquals
 
 /**
@@ -63,9 +62,8 @@ object CorpusHarness {
         val sourceClasses = classesDir.resolve("source-classes")
         compile(listOf(sourceProject.resolve("src/main/java/Api.java")), sourceClasses)
 
-        val generatedApiFile = Files.walk(generatedRoot).asSequence()
-            .firstOrNull { it.toString().endsWith(".java") }
-            ?: error("Migration produced no generated Java source under $generatedRoot")
+        val generatedApiFile = generatedRoot.resolve("src/main/java/Api.java")
+        check(Files.isRegularFile(generatedApiFile)) { "Migration produced no $generatedApiFile" }
         val targetClasses = classesDir.resolve("target-classes")
         compile(listOf(generatedApiFile), targetClasses)
 
